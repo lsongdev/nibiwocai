@@ -3,26 +3,27 @@
   "short_name": "你比我猜",
   "description": "线下聚会动作猜词游戏",
   "id": "?id=nibiwocai",
-  "start_url": ".",
+  "start_url": "./",
   "display": "standalone",
-  "theme_color": "#000",
-  "background_color": "#efefef",
+  "theme_color": "#151221",
+  "background_color": "#151221",
   "icons": [
     {
-      "src": "https://lsong.org/icon-x128.png",
-      "sizes": "128x128",
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "https://lsong.org/icon-x512.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ],
   "categories": [
     "web",
     "game"
-  ]
+  ],
+  "scope": "./"
 }

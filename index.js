@@ -1,124 +1,136 @@
-import { ready } from 'https://lsong.org/scripts/dom/index.js';
-import { shuffled } from 'https://lsong.org/scripts/array/random.js';
-import { formToObject } from 'https://lsong.org/scripts/dom/form-data.js';
-import { observeOrientation, requestOrientationPermission } from 'https://lsong.org/scripts/devices/orientation.js';
-import { formatTime } from 'https://lsong.org/scripts/datetime/format.js';
-import { h, render, useState, useEffect, useRef, useThrottle } from 'https://lsong.org/scripts/react/index.js?v1';
+import { shuffle, formatTime, tiltAction } from './round.js';
 
-const loadData = async name => {
-  const res = await fetch(`data/${name}.json`);
-  const data = await res.json();
-  return shuffled(data);
-};
+const $ = id => document.getElementById(id);
+const setup = $('setup'), round = $('round'), summary = $('summary');
+const presets = new Set(['default', 'chengyu', 'richang', 'wangluo', 'gequ']);
+let config, roundState, timer, wakeLock, busy = false, tiltArmed = true;
+let orientation = null;
 
-const Game = ({ config }) => {
-  const { time, dict: dictName } = config;
-  const [word, setWord] = useState('');
-  const [n, setCount] = useState(0);
-  const [o, setCorrect] = useState(0);
-  const [t, setTime] = useState(time);
-  const words = useRef();
-  const intervalRef = useRef();
-  const wakeLockRef = useRef();
-  const init = async () => {
-    words.current = await loadData(dictName);
-    setWord(words.current[0]);
-    intervalRef.current = setInterval(() => {
-      setTime(t => t - 1);
-    }, 1000);
-    try {
-      wakeLockRef.current = await navigator.wakeLock.request('screen');
-    } catch (e) {
-      console.warn('Wake Lock not supported');
-    }
-  };
-  const next = useThrottle((isCorrect = false) => {
-    const { current: arr } = words;
-    if (!arr) return;
-    const w = arr.pop();
-    setWord(w);
-    setCount(n => n + 1);
-    if (isCorrect) setCorrect(o => o + 1);
-  }, 1000);
-  const handleSkip = () => next(false);
-  const handleCorrect = () => next(true);
-  useEffect(() => {
-    init();
-    const cancel = observeOrientation(({ gamma: x }) => {
-      if (matchMedia('(orientation: portrait)').matches) return;
-      if (x >= -45 && x <= -30) {
-        handleSkip();
-      }
-      if (x >= 45 && x <= 50) {
-        handleCorrect();
-      }
-    });
-    return () => {
-      cancel();
-      clearInterval(intervalRef.current);
-      wakeLockRef.current?.release();
-    };
-  }, []);
-  return h('div', { className: 'game-card card' }, [
-    h('h2', { className: 'game-card-header' }, [
-      h('span', null, "你比我猜"),
-      h('small', null, formatTime(t)),
-      h('small', null, `${o}/${n}`),
-    ]),
-    h('div', { className: 'game-card-body' }, [
-      h('b', { className: "game-word" }, word),
-    ]),
-    h('div', { className: 'game-card-footer' }, [
-      h('button', { className: 'button button-success', onClick: handleCorrect }, '正确'),
-      h('button', { className: 'button button-danger', onClick: handleSkip }, '跳过'),
-    ])
-  ]);
-};
+function stage(screen) {
+  for (const section of [setup, round, summary]) section.hidden = section !== screen;
+  $('finish').hidden = screen !== round;
+}
+function renderWord() {
+  const word = roundState.words[roundState.history.length];
+  $('word').textContent = word;
+  $('word').classList.toggle('long', [...word].length > 7);
+  $('correct-count').textContent = roundState.correct;
+  $('skip-count').textContent = roundState.history.length - roundState.correct;
+}
+function tick() {
+  if (!roundState) return;
+  const remaining = Math.max(0, (roundState.deadline - Date.now()) / 1000);
+  $('timer').textContent = formatTime(remaining);
+  $('remaining').value = remaining;
+  if (!remaining) finishRound('时间到！');
+}
+async function holdScreen(state) {
+  if (!navigator.wakeLock || document.hidden || wakeLock && !wakeLock.released) return;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (roundState !== state) await lock.release();
+    else wakeLock = lock;
+  } catch { /* Screen wake lock is an enhancement. */ }
+}
+async function begin(event) {
+  event?.preventDefault();
+  if (busy || roundState) return;
+  const select = new FormData(setup);
+  const deck = select.get('deck');
+  const seconds = Number(select.get('length'));
+  if (!presets.has(deck) || ![60, 90, 120].includes(seconds)) return;
+  config = { deck, seconds, motion: $('motion').checked };
+  busy = true;
+  $('start').disabled = $('again').disabled = true;
+  const status = setup.hidden ? $('summary-status') : $('setup-status');
+  status.textContent = '正在准备词库…';
+  const tryMotion = config.motion && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'
+    ? DeviceOrientationEvent.requestPermission().then(value => value === 'granted', () => false)
+    : Promise.resolve(config.motion);
+  try {
+    const response = await fetch(`./data/${config.deck}.json`);
+    if (!response.ok) throw new Error('Unable to load word list');
+    const raw = await response.json();
+    const words = Array.isArray(raw) && shuffle([...new Set(raw.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]);
+    if (!words?.length) throw new Error('No words');
+    const motion = await tryMotion;
+    roundState = { words, history: [], correct: 0, deadline: Date.now() + config.seconds * 1000 };
+    tiltArmed = true;
+    orientation = null;
+    $('motion-note').hidden = !motion;
+    $('motion-note').textContent = '横屏向左倾斜跳过，向右倾斜标记猜对。';
+    if (motion) window.addEventListener('deviceorientation', onTilt);
+    $('remaining').max = config.seconds;
+    stage(round);
+    renderWord();
+    tick();
+    timer = setInterval(tick, 100);
+    holdScreen(roundState);
+  } catch { status.textContent = '词库没加载成功，请重试。'; }
+  finally {
+    if (roundState) status.textContent = '';
+    $('start').disabled = $('again').disabled = false;
+    busy = false;
+  }
+}
+function record(correct) {
+  if (!roundState) return;
+  if (Date.now() >= roundState.deadline) return tick();
+  const word = roundState.words[roundState.history.length];
+  roundState.history.push({ word, correct });
+  if (correct) roundState.correct++;
+  if (roundState.history.length === roundState.words.length) finishRound('词库猜完了！');
+  else renderWord();
+}
+function onTilt(event) {
+  if (matchMedia('(orientation: portrait)').matches) { orientation = null; return; }
+  const next = tiltAction(event.beta, event.gamma, screen.orientation?.angle ?? window.orientation ?? 0);
+  if (!next || next === 'neutral') {
+    if (next === 'neutral') tiltArmed = true;
+    orientation = null;
+    return;
+  }
+  if (!tiltArmed) return;
+  if (orientation?.action !== next) { orientation = { action: next, since: performance.now() }; return; }
+  if (performance.now() - orientation.since >= 120) {
+    tiltArmed = false;
+    record(next === 'correct');
+  }
+}
+function finishRound(title) {
+  if (!roundState) return;
+  const { history, correct } = roundState;
+  roundState = null;
+  clearInterval(timer);
+  window.removeEventListener('deviceorientation', onTilt);
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  $('summary-title').textContent = title;
+  $('final-correct').textContent = correct;
+  $('final-skip').textContent = history.length - correct;
+  $('recap').replaceChildren(...history.map(({ word, correct }) => {
+    const li = document.createElement('li'), status = document.createElement('span');
+    status.textContent = correct ? '猜对' : '跳过';
+    li.append(word, status);
+    return li;
+  }));
+  stage(summary);
+  $('summary-title').focus();
+}
 
-const times = [
-  { t: 60, name: '60s' },
-  { t: 90, name: '90s', selected: true },
-  { t: 120, name: '120s' },
-];
-
-const App = () => {
-  const [config, setConfig] = useState(null);
-  const handleSubmit = async e => {
-    e.preventDefault();
-    const conf = formToObject(e.target);
-    conf.time = Number(conf.time);
-    setConfig(conf);
-    requestOrientationPermission().catch(() => {});
-  };
-  if (config) return h(Game, { config });
-  return h('form', { className: 'game-card card', onSubmit: handleSubmit }, [
-    h('h2', { className: 'game-card-header' }, [
-      h('span', null, "你比我猜"),
-    ]),
-    h('div', { className: 'game-card-body' }, [
-      h('div', null, [
-        h('h3', null, "选择词库"),
-        h('select', { name: 'dict', className: 'select input width-full' }, [
-          h('option', { value: 'default' }, '默认词库'),
-          h('option', { value: 'chengyu' }, '成语大全'),
-          h('option', { value: 'richang' }, '日常词汇'),
-          h('option', { value: 'wangluo' }, '网络热词'),
-          h('option', { value: 'gequ' }, '歌曲词汇'),
-        ]),
-        h('h3', null, "选择游戏时间"),
-        times.map(x => h('label', null, [
-          h('input', { name: "time", type: 'radio', value: x.t, checked: x.selected }),
-          x.name,
-        ])),
-      ])
-    ]),
-    h('div', { className: 'game-card-footer' }, [
-      h('button', { className: 'button button-success', type: 'submit' }, '开始'),
-    ])
-  ]);
-};
-
-ready(() => {
-  const app = document.getElementById('app');
-  render(h(App), app);
+setup.addEventListener('submit', begin);
+$('again').addEventListener('click', begin);
+$('settings').addEventListener('click', () => { stage(setup); $('deck').focus(); });
+$('finish').addEventListener('click', () => finishRound('本轮结束'));
+$('skip').addEventListener('click', () => record(false));
+$('correct').addEventListener('click', () => record(true));
+$('motion-option').hidden = !('DeviceOrientationEvent' in window && navigator.maxTouchPoints);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && roundState) { tick(); if (roundState) holdScreen(roundState); }
+});
+document.addEventListener('keydown', event => {
+  if (!roundState || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault(); record(event.key === 'ArrowRight');
+  }
 });

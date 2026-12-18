@@ -1,67 +1,59 @@
-<!DOCTYPE html>
-<html lang="en">
-
+<!doctype html>
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>你比我猜</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="description" content="你来比划我来猜, 线下聚会动作猜词游戏">
-  <meta name="author" content="Lsong">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#151221">
+  <meta name="description" content="一台手机，两个人，轮流比划猜词。">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="你比我猜">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:creator" content="@lsongdev">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/svg+xml" href="https://lsong.org/icon.svg">
-  <link rel="apple-touch-icon" sizes="128x128" type="image/png" href="https://lsong.org/icon-x128.png">
-  <link rel="apple-touch-icon" sizes="512x512" type="image/png" href="https://lsong.org/icon-x512.png">
-  <link rel="stylesheet" href="index.css?v=3">
-  <script type="module" src="index.js?v=3"></script>
+  <title>你比我猜</title>
+  <link rel="manifest" href="manifest.json?v=4">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="index.css?v=4">
+  <script type="module" src="index.js?v=4"></script>
 </head>
-
 <body>
-  <header class="navbar site-header scrollbar-hide">
-    <a class="navbar-brand" href="/" aria-label="Lsong’s Games home">
-      <img class="navbar-brand-mark" src="https://lsong.org/assets/web/icon.png?v=2" alt="" aria-hidden="true" referrerpolicy="no-referrer">
-      <h1 class="title" prefix="Lsong’s ">Games</h1>
-    </a>
-    <nav id="navbar" aria-label="Main navigation">
-      <a href="https://lsong.org">Home</a>
-      <a href="https://lsong.org/posts">Writing</a>
-      <a href="https://lsong.org/books">Books</a>
-      <a href="https://lsong.org/music">Music</a>
-      <a href="https://lsong.org/start">Apps</a>
-    </nav>
-    <hr />
-  </header>
-  <main class="content">
+  <main class="app">
+    <header class="top">
+      <a href="./" class="brand"><img src="icons/icon.svg" alt="">你比我猜</a>
+      <button type="button" id="finish" class="quiet" hidden>结束本轮</button>
+    </header>
+    <form id="setup" class="screen setup">
+      <p class="eyebrow">聚会游戏</p>
+      <h1>比划一下，<br>看看谁猜得快。</h1>
+      <p class="intro">把屏幕朝向搭档，猜对或跳过，倒计时归零就结算。</p>
+      <label class="field" for="deck">词库</label>
+      <select id="deck" name="deck"><option value="default">默认词库</option><option value="chengyu">成语大全</option><option value="richang">日常词汇</option><option value="wangluo">网络热词</option><option value="gequ">歌曲词汇</option></select>
+      <fieldset><legend>回合时长</legend><div class="duration">
+        <label><input type="radio" name="length" value="60"><span>60 秒</span></label>
+        <label><input type="radio" name="length" value="90" checked><span>90 秒</span></label>
+        <label><input type="radio" name="length" value="120"><span>120 秒</span></label>
+      </div></fieldset>
+      <label class="motion" id="motion-option" hidden><input type="checkbox" id="motion"> 横屏时倾斜手机跳过或标记猜对</label>
+      <button type="submit" id="start" class="primary">开始游戏</button>
+      <p id="setup-status" class="status" role="status"></p>
+    </form>
 
-    <section id="app"></section>
+    <section id="round" class="screen round" aria-label="猜词回合" hidden>
+      <div class="score"><span>猜对 <b id="correct-count">0</b></span><span id="timer" role="timer">1:30</span><span>跳过 <b id="skip-count">0</b></span></div>
+      <progress id="remaining" value="90" max="90" aria-label="剩余时间"></progress>
+      <div class="wordcard"><p id="word" aria-live="polite"></p></div>
+      <div class="actions">
+        <button id="skip" type="button">← 跳过</button><button id="correct" type="button">✓ 猜对</button>
+      </div>
+      <p id="motion-note" class="status" hidden></p>
+    </section>
 
-    <hr />
-    <section id="subscribe" class="subscribe">
-      <h2>Subscribe</h2>
-      <p>Join our occasional newsletter for product launches, availability, job openings, and news:</p>
-      <form action="https://formspree.io/song940@gmail.com" method="post" class="form form-row">
-        <input class="input input-block" type="email" id="email" name="email" required placeholder="email address">
-        <button class="button" type="submit">Submit</button>
-      </form>
+    <section id="summary" class="screen summary" aria-labelledby="summary-title" hidden>
+      <p class="eyebrow">本轮成绩</p>
+      <h1 id="summary-title" tabindex="-1">时间到！</h1>
+      <div class="tally"><div><b id="final-correct">0</b><span>猜对</span></div><div><b id="final-skip">0</b><span>跳过</span></div></div>
+      <ul id="recap" aria-label="本轮词语"></ul>
+      <div class="actions"><button id="settings" type="button">调整规则</button><button id="again" class="primary" type="button">再玩一轮</button></div>
+      <p id="summary-status" class="status" role="status"></p>
     </section>
   </main>
-  <footer class="site-footer footer">
-    <a class="navbar-brand" href="https://lsong.org">
-      <img class="navbar-brand-mark" src="https://lsong.org/assets/web/icon.png?v=2" alt="" aria-hidden="true" referrerpolicy="no-referrer">
-      <span>Lsong</span>
-    </a>
-    <p>Independent software, made with care.</p>
-    <nav aria-label="Footer navigation">
-      <a href="mailto:hi@lsong.org">Email</a>
-      <a href="https://lsong.org/terms.html">Terms</a>
-      <a href="https://lsong.org/privacy.html">Privacy</a>
-    </nav>
-  </footer>
 </body>
-
 </html>
