@@ -3,6 +3,13 @@ import { createTiltDetector, screenElevation } from './tilt.js';
 
 const $ = id => document.getElementById(id);
 const setup = $('setup'), round = $('round'), summary = $('summary');
+const motionSwitch = $('motion');
+const motionAvailable = 'DeviceOrientationEvent' in window && navigator.maxTouchPoints > 0;
+const motionPreference = 'nibiwocai.motion';
+try { motionSwitch.checked = localStorage.getItem(motionPreference) !== 'off'; } catch {}
+motionSwitch.addEventListener('change', () => {
+  try { localStorage.setItem(motionPreference, motionSwitch.checked ? 'on' : 'off'); } catch {}
+});
 const presets = new Set(['default', 'chengyu', 'richang', 'wangluo', 'gequ']);
 let config, roundState, timer, wakeLock, busy = false;
 let tilt = null, elevation = null, tiltTimer = 0;
@@ -71,7 +78,7 @@ async function begin(event) {
   const deck = select.get('deck');
   const seconds = Number(select.get('length'));
   if (!presets.has(deck) || ![60, 90, 120].includes(seconds)) return;
-  config = { deck, seconds, motion: $('motion').checked };
+  config = { deck, seconds, motion: motionAvailable && motionSwitch.checked };
   busy = true;
   $('start').disabled = $('again').disabled = true;
   const status = setup.hidden ? $('summary-status') : $('setup-status');
@@ -174,7 +181,7 @@ $('settings').addEventListener('click', () => { stage(setup); $('deck').focus();
 $('finish').addEventListener('click', () => finishRound('本轮结束'));
 $('skip').addEventListener('click', () => record(false));
 $('correct').addEventListener('click', () => record(true));
-$('motion-option').hidden = !('DeviceOrientationEvent' in window && navigator.maxTouchPoints);
+$('motion-option').hidden = !motionAvailable;
 document.addEventListener('visibilitychange', () => {
   if (roundState && tilt) resetTilt();
   if (!document.hidden && roundState) { tick(); if (roundState) holdScreen(roundState); }

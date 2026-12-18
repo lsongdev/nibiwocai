@@ -11,8 +11,9 @@
   <link rel="manifest" href="manifest.json?art=e2e2b7cee328">
   <link rel="icon" href="icons/icon.svg?art=f1e66c7a5a90" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png?art=be8fc85f7632">
-  <link rel="stylesheet" href="index.css?v=5">
-  <script type="module" src="index.js?v=6"></script>
+  <link rel="stylesheet" href="https://lsong.org/stylesheets/input.css">
+  <link rel="stylesheet" href="index.css?v=6">
+  <script type="module" src="index.js?v=7"></script>
 </head>
 <body>
   <main class="app">
@@ -30,7 +31,7 @@
         <label><input type="radio" name="length" value="90" checked><span>90 秒</span></label>
         <label><input type="radio" name="length" value="120"><span>120 秒</span></label>
       </div></fieldset>
-      <label class="motion" id="motion-option" hidden><input type="checkbox" id="motion"> 手势：向下扣猜对，微抬跳过</label>
+      <label class="motion" id="motion-option" hidden><input type="checkbox" id="motion" class="switch" role="switch" checked> 手势：向下扣猜对，微抬跳过</label>
       <button type="submit" id="start" class="primary">开始游戏</button>
       <p id="setup-status" class="status" role="status"></p>
     </form>
