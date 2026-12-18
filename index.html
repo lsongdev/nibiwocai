@@ -11,14 +11,13 @@
   <link rel="manifest" href="manifest.json?v=4">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="index.css?v=4">
-  <script type="module" src="index.js?v=4"></script>
+  <link rel="stylesheet" href="index.css?v=5">
+  <script type="module" src="index.js?v=5"></script>
 </head>
 <body>
   <main class="app">
     <header class="top">
       <a href="./" class="brand"><img src="icons/icon.svg" alt="">你比我猜</a>
-      <button type="button" id="finish" class="quiet" hidden>结束本轮</button>
     </header>
     <form id="setup" class="screen setup">
       <p class="eyebrow">聚会游戏</p>
@@ -36,14 +35,22 @@
       <p id="setup-status" class="status" role="status"></p>
     </form>
 
-    <section id="round" class="screen round" aria-label="猜词回合" hidden>
-      <div class="score"><span>猜对 <b id="correct-count">0</b></span><span id="timer" role="timer">1:30</span><span>跳过 <b id="skip-count">0</b></span></div>
+    <section id="round" class="round" aria-label="猜词回合" hidden>
+      <header class="round-hud">
+        <button type="button" id="finish" class="round-exit">结束本轮</button>
+        <span id="timer" role="timer">1:30</span>
+        <div class="round-scores">
+          <span aria-label="猜对"><span aria-hidden="true">✓</span> <b id="correct-count">0</b></span>
+          <span aria-label="跳过"><span aria-hidden="true">↷</span> <b id="skip-count">0</b></span>
+        </div>
+      </header>
       <progress id="remaining" value="90" max="90" aria-label="剩余时间"></progress>
       <div class="wordcard"><p id="word" aria-live="polite"></p></div>
-      <div class="actions">
-        <button id="skip" type="button">← 跳过</button><button id="correct" type="button">✓ 猜对</button>
-      </div>
       <p id="motion-note" class="status" hidden></p>
+      <div class="actions round-actions">
+        <button id="skip" type="button"><span aria-hidden="true">←</span> 跳过</button>
+        <button id="correct" type="button">猜对 <span aria-hidden="true">✓</span></button>
+      </div>
     </section>
 
     <section id="summary" class="screen summary" aria-labelledby="summary-title" hidden>

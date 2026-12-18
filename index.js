@@ -8,12 +8,42 @@ let orientation = null;
 
 function stage(screen) {
   for (const section of [setup, round, summary]) section.hidden = section !== screen;
-  $('finish').hidden = screen !== round;
+  document.querySelector('.app').classList.toggle('is-playing', screen === round);
 }
+const wordElement = $('word');
+const wordStage = wordElement.parentElement;
+
+// Size the current word to the actual stage, including long phrases and orientation changes.
+function fitWord() {
+  if (round.hidden || !wordElement.textContent) return;
+  const width = wordStage.clientWidth;
+  const height = wordStage.clientHeight;
+  if (!width || !height) return;
+  const bounds = wordStage.getBoundingClientRect();
+  const text = document.createRange();
+  text.selectNodeContents(wordElement);
+  let min = 1, max = Math.ceil(height), size = min;
+  while (min <= max) {
+    const mid = Math.floor((min + max) / 2);
+    wordElement.style.fontSize = mid + 'px';
+    const ink = text.getBoundingClientRect();
+    if (ink.left >= bounds.left + 4 && ink.right <= bounds.right - 4 &&
+        ink.top >= bounds.top + 2 && ink.bottom <= bounds.bottom - 2 && wordElement.offsetHeight <= height - 8) {
+      size = mid;
+      min = mid + 1;
+    } else max = mid - 1;
+  }
+  wordElement.style.fontSize = size + 'px';
+}
+if ('ResizeObserver' in window) new ResizeObserver(fitWord).observe(wordStage);
+else window.addEventListener('resize', fitWord);
+document.fonts?.ready.then(fitWord);
+
 function renderWord() {
   const word = roundState.words[roundState.history.length];
-  $('word').textContent = word;
-  $('word').classList.toggle('long', [...word].length > 7);
+  wordElement.textContent = word;
+  wordElement.classList.toggle('compact-word', [...word].length <= 4);
+  fitWord();
   $('correct-count').textContent = roundState.correct;
   $('skip-count').textContent = roundState.history.length - roundState.correct;
 }
@@ -58,7 +88,7 @@ async function begin(event) {
     tiltArmed = true;
     orientation = null;
     $('motion-note').hidden = !motion;
-    $('motion-note').textContent = '横屏向左倾斜跳过，向右倾斜标记猜对。';
+    $('motion-note').textContent = '左倾跳过 · 右倾猜对';
     if (motion) window.addEventListener('deviceorientation', onTilt);
     $('remaining').max = config.seconds;
     stage(round);

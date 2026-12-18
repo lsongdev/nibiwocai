@@ -33,18 +33,28 @@ select,.duration span,.actions button,.primary{display:block;width:100%;min-heig
 .primary,.actions .primary,#correct{background:var(--lime);color:#232814;border-color:var(--lime);font-weight:800}
 .status{font-size:.78rem}
 .status:empty{display:none}
-.round{flex:1;min-height:0;grid-template-rows:auto auto minmax(100px,1fr) auto auto}
-.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;color:var(--soft);font-size:.82rem}
-.score>span:last-child{text-align:right}
-.score b{color:var(--ink)}
-#timer{font-size:clamp(1.5rem,6vw,2.35rem);font-weight:750;font-variant-numeric:tabular-nums;color:var(--ink)}
-progress{height:4px;width:100%;border:0;border-radius:8px;overflow:hidden;appearance:none;background:var(--edge);color:var(--lime)}
+/* In a round the screen itself is the play surface, not a card inside a card. */
+.app.is-playing{width:100%;height:100dvh;min-height:0;gap:0}
+.app.is-playing>.top{display:none}
+.round{flex:1;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:clamp(2px,1dvh,8px)}
+.round-hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;min-height:42px}
+.round-exit{justify-self:start;min-height:44px;padding:0 8px;background:transparent;border:0;color:var(--soft);border-radius:10px;font-size:clamp(.75rem,2.5vw,1rem);white-space:nowrap}
+.round-scores{display:flex;justify-content:flex-end;gap:clamp(6px,2vw,20px);font-size:clamp(.84rem,2.8vw,1.2rem);font-variant-numeric:tabular-nums;white-space:nowrap}
+.round-scores>span:first-child{color:var(--lime)}
+.round-scores>span:last-child{color:var(--peach)}
+#timer{font-size:clamp(1.35rem,7dvh,2.85rem);line-height:1;font-weight:780;font-variant-numeric:tabular-nums;color:var(--ink)}
+progress{height:3px;width:100%;border:0;border-radius:8px;overflow:hidden;appearance:none;background:var(--edge);color:var(--lime)}
 progress::-webkit-progress-bar{background:var(--edge)}
 progress::-webkit-progress-value{background:var(--lime)}
 progress::-moz-progress-bar{background:var(--lime)}
-.wordcard{background:#1c1730;border:1px solid var(--edge);border-radius:15px;display:grid;place-items:center;min-height:0;padding:12px;overflow-wrap:anywhere}
-#word{margin:0;text-align:center;font-size:clamp(1.8rem,10vw,5.4rem);font-weight:850;line-height:1.08;color:var(--ink)}
-#word.long{font-size:clamp(1.3rem,7vw,3rem)}
+.wordcard{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
+#word{width:100%;margin:0;padding-inline:5px;text-align:center;font-size:12vmin;font-weight:900;line-height:1.06;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
+#word.compact-word{white-space:nowrap}
+.round .status{text-align:center;align-self:end}
+.round .round-actions{gap:clamp(8px,2vw,22px);width:100%}
+.round .round-actions button{min-height:clamp(48px,10dvh,70px);border-radius:14px;font-size:clamp(1rem,4dvh,1.6rem);font-weight:800}
+.round .round-actions button span{padding:0 4px}
+.round #skip{background:#2c213d;border-color:#584665}
 .actions button{min-height:48px;font-weight:740}
 #skip{color:var(--peach)}
 .tally{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -59,8 +69,19 @@ progress::-moz-progress-bar{background:var(--lime)}
   .setup :is(.eyebrow,h1,.intro){grid-column:1}
   .setup .field{grid-area:1/2}.setup select{grid-area:2/2}.setup fieldset{grid-area:3/2 / span 2}
   .setup .primary{grid-column:2}.setup .motion{grid-column:1}.setup .status{grid-column:1/-1}
-  .round{grid-template-columns:minmax(0,1fr) minmax(130px,25%);grid-template-rows:auto auto minmax(85px,1fr) auto}
-  .round .score,.round progress,.round .status{grid-column:1/-1}
-  .round .actions{grid-column:2;grid-template-columns:1fr;align-content:center}
-  #word{font-size:clamp(1.8rem,7.5vw,4.5rem)}
+  .app.is-playing{width:100%}
+}
+@media (orientation: landscape) and (max-height: 490px) {
+  .setup { gap: 5px 18px; }
+  .setup .eyebrow { grid-area: 1 / 1; }
+  .setup h1 { grid-area: 2 / 1 / span 2; font-size: clamp(1.5rem, 6dvh, 2.2rem); }
+  .setup .intro { grid-area: 4 / 1; }
+  .setup .motion { grid-area: 5 / 1; }
+  .setup .primary { grid-area: 5 / 2; }
+  .setup .status { grid-area: 6 / 1 / auto / 3; }
+  .summary { gap: 5px 18px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .summary :is(.eyebrow,h1,.tally) { grid-column: 1; }
+  .summary h1 { font-size: clamp(1.4rem, 6dvh, 2.1rem); }
+  #recap { grid-area: 1 / 2 / span 3; max-height: min(35dvh, 170px); }
+  .summary :is(.actions,.status) { grid-column: 1 / -1; }
 }
