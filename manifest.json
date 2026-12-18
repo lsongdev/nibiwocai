@@ -9,19 +9,19 @@
   "background_color": "#151221",
   "icons": [
     {
-      "src": "icons/icon-192.png?v=2",
+      "src": "icons/icon-192.png?art=ee106c3d9b16",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=2",
+      "src": "icons/icon-512.png?art=4bed059ba500",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png",
+      "src": "icons/icon-maskable-512.png?art=1c54fc2e6a21",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
