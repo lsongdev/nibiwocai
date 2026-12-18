@@ -48,3 +48,23 @@ test('a smaller upward tilt skips once from a naturally tilted grip',()=>{
   assert.equal(d.update(8,795).action,'skip');
   assert.equal(d.update(11,1200).action,null);
 });
+
+test('a small upward motion skips from level and downward resting grips',()=>{
+  for (const grip of [-24, -20, -10, 0, 20]) {
+    const d=createTiltDetector();
+    d.update(grip,0);
+    assert.equal(d.update(grip,260).phase,'ready');
+    assert.equal(d.update(grip+16,300).action,null); // brief lift is ignored
+    d.update(grip,400);
+    d.update(grip+12,500);
+    assert.equal(d.update(grip+12,700).action,null); // below the threshold
+    assert.equal(d.update(grip+16,750).action,null);
+    assert.equal(d.update(grip+16,894).action,null);
+    assert.equal(d.update(grip+16,895).action,'skip');
+    assert.equal(d.update(grip+16,1400).action,null); // held tilt only counts once
+    d.update(grip,1500);
+    assert.equal(d.update(grip,1790).phase,'ready');
+    assert.equal(d.update(grip-36,1850).action,null);
+    assert.equal(d.update(grip-36,2005).action,'correct');
+  }
+});

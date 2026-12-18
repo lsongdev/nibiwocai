@@ -37,8 +37,9 @@ export function createTiltDetector() {
         return state('ready');
       }
 
+      // A small lift is relative to the resting grip; it need not cross level.
       const next = delta <= -28 && value <= -13 ? 'correct' :
-        delta >= 15 && value >= 5 ? 'skip' : null;
+        delta >= 15 ? 'skip' : null;
       if (!next) { candidate = null; return state('ready'); }
       if (candidate?.action !== next) candidate = { action: next, at: now };
       const ready = candidate.at + holdTime[next];

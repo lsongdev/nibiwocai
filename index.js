@@ -1,5 +1,5 @@
 import { shuffle, formatTime } from './round.js';
-import { createTiltDetector, screenElevation } from './tilt.js';
+import { createTiltDetector, screenElevation } from './tilt.js?v=2';
 
 const $ = id => document.getElementById(id);
 const setup = $('setup'), round = $('round'), summary = $('summary');
