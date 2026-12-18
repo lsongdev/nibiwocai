@@ -10,12 +10,3 @@ export function formatTime(seconds) {
   const time = Math.max(0, Math.ceil(seconds));
   return `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
 }
-
-export function tiltAction(beta, gamma, angle) {
-  const value = angle === 90 ? beta : angle === -90 || angle === 270 ? -beta : gamma;
-  if (!Number.isFinite(value)) return null;
-  if (Math.abs(value) <= 15) return 'neutral';
-  if (value >= 36) return 'correct';
-  if (value <= -36) return 'skip';
-  return null;
-}

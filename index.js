@@ -1,10 +1,12 @@
-import { shuffle, formatTime, tiltAction } from './round.js';
+import { shuffle, formatTime } from './round.js';
+import { createTiltDetector, screenElevation } from './tilt.js';
 
 const $ = id => document.getElementById(id);
 const setup = $('setup'), round = $('round'), summary = $('summary');
 const presets = new Set(['default', 'chengyu', 'richang', 'wangluo', 'gequ']);
-let config, roundState, timer, wakeLock, busy = false, tiltArmed = true;
-let orientation = null;
+let config, roundState, timer, wakeLock, busy = false;
+let tilt = null, elevation = null, tiltTimer = 0;
+const motionTip = '向下扣：猜对 · 微抬：跳过';
 
 function stage(screen) {
   for (const section of [setup, round, summary]) section.hidden = section !== screen;
@@ -85,11 +87,15 @@ async function begin(event) {
     if (!words?.length) throw new Error('No words');
     const motion = await tryMotion;
     roundState = { words, history: [], correct: 0, deadline: Date.now() + config.seconds * 1000 };
-    tiltArmed = true;
-    orientation = null;
     $('motion-note').hidden = !motion;
-    $('motion-note').textContent = '左倾跳过 · 右倾猜对';
-    if (motion) window.addEventListener('deviceorientation', onTilt);
+    if (motion) {
+      resetTilt();
+      window.addEventListener('deviceorientation', onTilt);
+      window.addEventListener('orientationchange', resetTilt);
+    } else if (config.motion) {
+      $('motion-note').hidden = false;
+      $('motion-note').textContent = '未能启用手势，可点下方按钮。';
+    }
     $('remaining').max = config.seconds;
     stage(round);
     renderWord();
@@ -112,20 +118,31 @@ function record(correct) {
   if (roundState.history.length === roundState.words.length) finishRound('词库猜完了！');
   else renderWord();
 }
+function resetTilt() {
+  clearTimeout(tiltTimer);
+  elevation = null;
+  tilt = createTiltDetector();
+  $('motion-note').textContent = '屏幕朝外，举稳后开始识别';
+}
+function advanceTilt() {
+  clearTimeout(tiltTimer);
+  if (!roundState || !tilt || elevation === null || document.hidden) return;
+  const now = performance.now();
+  const result = tilt.update(elevation, now);
+  if (result.action) record(result.action === 'correct');
+  if (!roundState) return;
+  const message = result.phase === 'return' ? '回正并举稳，再做下一次动作' :
+    result.phase === 'calibrating' ? '屏幕朝外，举稳后开始识别' : motionTip;
+  const note = $('motion-note');
+  if (note.textContent !== message) note.textContent = message;
+  if (result.nextAt !== null) tiltTimer = setTimeout(advanceTilt, Math.max(5, result.nextAt - now));
+}
 function onTilt(event) {
-  if (matchMedia('(orientation: portrait)').matches) { orientation = null; return; }
-  const next = tiltAction(event.beta, event.gamma, screen.orientation?.angle ?? window.orientation ?? 0);
-  if (!next || next === 'neutral') {
-    if (next === 'neutral') tiltArmed = true;
-    orientation = null;
-    return;
-  }
-  if (!tiltArmed) return;
-  if (orientation?.action !== next) { orientation = { action: next, since: performance.now() }; return; }
-  if (performance.now() - orientation.since >= 120) {
-    tiltArmed = false;
-    record(next === 'correct');
-  }
+  if (!tilt || document.hidden) return;
+  const next = screenElevation(event.beta, event.gamma);
+  if (next === null) { if (elevation !== null) resetTilt(); return; }
+  elevation = next;
+  advanceTilt();
 }
 function finishRound(title) {
   if (!roundState) return;
@@ -133,6 +150,9 @@ function finishRound(title) {
   roundState = null;
   clearInterval(timer);
   window.removeEventListener('deviceorientation', onTilt);
+  window.removeEventListener('orientationchange', resetTilt);
+  clearTimeout(tiltTimer);
+  tilt = elevation = null;
   wakeLock?.release().catch(() => {});
   wakeLock = null;
   $('summary-title').textContent = title;
@@ -156,6 +176,7 @@ $('skip').addEventListener('click', () => record(false));
 $('correct').addEventListener('click', () => record(true));
 $('motion-option').hidden = !('DeviceOrientationEvent' in window && navigator.maxTouchPoints);
 document.addEventListener('visibilitychange', () => {
+  if (roundState && tilt) resetTilt();
   if (!document.hidden && roundState) { tick(); if (roundState) holdScreen(roundState); }
 });
 document.addEventListener('keydown', event => {
